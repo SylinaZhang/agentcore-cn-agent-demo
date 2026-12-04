@@ -1,0 +1,261 @@
+{
+  "region": "cn-northwest-1",
+  "generated_at": "2026-12-03T10:00:05+00:00",
+  "dimensions": [
+    {
+      "key": "isolation",
+      "name": "会话隔离",
+      "agentcore": {
+        "value": "每个 runtimeSessionId 独立 microVM，会话结束销毁",
+        "method": "AgentCore Runtime 机制说明"
+      },
+      "eks": {
+        "value": "多会话共享 Pod 进程内存，需自建隔离",
+        "method": "架构说明"
+      },
+      "method": "隔离机制说明（两个用户并发生成游戏演示）"
+    },
+    {
+      "key": "sandbox",
+      "name": "代码沙箱",
+      "agentcore": {
+        "value": "需配置资源 1 个（托管 Code Interpreter），自建组件 0 个",
+        "method": "infra/agentcore 资源清单"
+      },
+      "eks": {
+        "value": "自建组件 8 个：DaemonSet、NetworkPolicy、ResourceQuota、Role、RoleBinding、RuntimeClass、NodeGroup(sandbox)、RunnerImage",
+        "method": "自建组件数见 assets.eks.sandbox_components（gVisor RuntimeClass、NetworkPolicy、Job 模板、节点组）"
+      },
+      "method": "自建沙箱需要的组件数"
+    },
+    {
+      "key": "elasticity",
+      "name": "弹性与冷启动",
+      "agentcore": {
+        "value": null,
+        "method": "infra/bench/bench.py 实测 P50/P95"
+      },
+      "eks": {
+        "value": null,
+        "method": "infra/bench/bench.py 实测 P50/P95"
+      },
+      "method": "1 并发 vs 20 并发，见下方延迟表"
+    },
+    {
+      "key": "billing",
+      "name": "计费",
+      "agentcore": {
+        "value": "按实际 vCPU/内存秒计费，空闲不计 CPU",
+        "method": "见计费表公式"
+      },
+      "eks": {
+        "value": "控制面 + 节点常驻（含空闲）",
+        "method": "见计费表公式"
+      },
+      "method": "同样请求量下按价格表计算"
+    },
+    {
+      "key": "observability",
+      "name": "可观测性",
+      "agentcore": {
+        "value": "3 行（opentelemetry-instrument 启动包装）",
+        "method": "assets.agentcore.instrumentation_loc（自动埋点 + 业务 span）"
+      },
+      "eks": {
+        "value": "60 行（OTEL 环境变量 + 自建 ADOT Collector）",
+        "method": "assets.eks.instrumentation_loc（需自建 ADOT Collector）"
+      },
+      "method": "两边需要改多少埋点代码（静态统计）"
+    },
+    {
+      "key": "effort",
+      "name": "上线工作量",
+      "agentcore": {
+        "value": "6 个文件 / 350 行，部署耗时 508 秒（实测）",
+        "method": "assets.agentcore"
+      },
+      "eks": {
+        "value": "17 个文件 / 545 行，部署耗时 161 秒（实测）",
+        "method": "assets.eks"
+      },
+      "method": "配置文件数、代码行数（静态统计）；部署耗时由 deploy.sh 记录"
+    }
+  ],
+  "latency": [
+    {
+      "backend": "agentcore",
+      "concurrency": 1,
+      "mode": "bench",
+      "scale_out_s": null,
+      "measured_at": "2026-12-03T08:14:12+00:00",
+      "samples": 20,
+      "errors": 0,
+      "p50_ms": 1900.6,
+      "p95_ms": 2191.6
+    },
+    {
+      "backend": "agentcore",
+      "concurrency": 20,
+      "mode": "bench",
+      "scale_out_s": null,
+      "measured_at": "2026-12-03T08:14:15+00:00",
+      "samples": 20,
+      "errors": 0,
+      "p50_ms": 2525.2,
+      "p95_ms": 2759.0
+    },
+    {
+      "backend": "eks",
+      "concurrency": 1,
+      "mode": "bench",
+      "scale_out_s": null,
+      "measured_at": "2026-12-03T08:14:19+00:00",
+      "samples": 20,
+      "errors": 0,
+      "p50_ms": 196.9,
+      "p95_ms": 245.0
+    },
+    {
+      "backend": "eks",
+      "concurrency": 20,
+      "mode": "bench",
+      "scale_out_s": null,
+      "measured_at": "2026-12-03T08:14:20+00:00",
+      "samples": 20,
+      "errors": 0,
+      "p50_ms": 805.0,
+      "p95_ms": 821.1
+    }
+  ],
+  "assets": {
+    "shared": {
+      "config_files": 2,
+      "deploy_loc": 610,
+      "adapter_loc": 74,
+      "instrumentation_loc": 68,
+      "files": [
+        "infra/agentcore/template.yaml",
+        "infra/agentcore/enable_observability.py"
+      ],
+      "method": "两边共用：基础栈 + 账户级 Transaction Search + 业务 span；EKS 对照组还复用 AgentCore Gateway 作为工具层（真正全自建需另加工具路由）"
+    },
+    "agentcore": {
+      "config_files": 6,
+      "deploy_loc": 350,
+      "adapter_loc": 237,
+      "instrumentation_loc": 3,
+      "sandbox_components": 1,
+      "files": [
+        "infra/agentcore/Dockerfile.main",
+        "infra/agentcore/Dockerfile.sub",
+        "infra/agentcore/config.env",
+        "infra/agentcore/deploy.sh",
+        "infra/agentcore/destroy.sh",
+        "infra/agentcore/agentcore_resources.py"
+      ],
+      "method": "仓库静态统计：非空非注释行；埋点 = 启动命令包装（Transaction Search 与业务 span 两边共用，计入 shared）"
+    },
+    "eks": {
+      "config_files": 17,
+      "deploy_loc": 545,
+      "adapter_loc": 212,
+      "instrumentation_loc": 60,
+      "sandbox_components": 8,
+      "sandbox_component_kinds": [
+        "DaemonSet",
+        "NetworkPolicy",
+        "ResourceQuota",
+        "Role",
+        "RoleBinding",
+        "RuntimeClass",
+        "NodeGroup(sandbox)",
+        "RunnerImage"
+      ],
+      "files": [
+        "infra/eks/cluster.yaml",
+        "infra/eks/queues.yaml",
+        "infra/eks/config.env",
+        "infra/eks/deploy.sh",
+        "infra/eks/destroy.sh",
+        "infra/eks/Dockerfile.worker",
+        "infra/eks/Dockerfile.sandbox-runner",
+        "infra/eks/iam/main-policy.json",
+        "infra/eks/iam/worker-policy.json",
+        "infra/eks/manifests/00-namespaces.yaml",
+        "infra/eks/manifests/10-sandbox-isolation.yaml",
+        "infra/eks/manifests/11-gvisor-installer.yaml",
+        "infra/eks/manifests/20-rbac.yaml",
+        "infra/eks/manifests/30-config.yaml",
+        "infra/eks/manifests/40-main.yaml",
+        "infra/eks/manifests/50-worker.yaml",
+        "infra/eks/manifests/60-adot-collector.yaml"
+      ],
+      "method": "仓库静态统计：非空非注释行；埋点 = OTEL 环境变量 + 自建 ADOT Collector 清单"
+    }
+  },
+  "cost": [
+    {
+      "backend": "agentcore",
+      "model": "按需（Runtime 按会话活跃 vCPU-秒/GB-秒；Code Interpreter/Browser 按会话时长）",
+      "formula": "Σ(会话活跃秒 × (vCPU 单价 × vCPU + GB 单价 × GB)) + LLM tokens × 单价；单价取 cn-northwest-1 价格表",
+      "result": null
+    },
+    {
+      "backend": "eks",
+      "model": "常驻（控制面 + 节点 24×7）",
+      "formula": "EKS 控制面小时价 × 730 + 节点实例小时价 × 节点数 × 730 + LLM tokens × 单价",
+      "result": null
+    }
+  ],
+  "security": [
+    {
+      "dimension": "会话隔离",
+      "k8s": "多会话共用 Pod 和进程内存",
+      "agentcore": "每个 session 独立 microVM",
+      "demo": "用户 A 的会话读取用户 B 的数据",
+      "result": "拦截成功"
+    },
+    {
+      "dimension": "不可信代码执行",
+      "k8s": "自建 gVisor/NetworkPolicy/seccomp",
+      "agentcore": "托管 Code Interpreter，SANDBOX 网络模式",
+      "demo": "沙箱内访问 169.254.169.254、外连公网、rm -rf",
+      "result": "拦截成功"
+    },
+    {
+      "dimension": "凭证管理",
+      "k8s": "Secret 常挂在 env/卷",
+      "agentcore": "Identity 托管 API Key，执行角色临时凭证",
+      "demo": "Agent 内 dump 环境变量",
+      "result": "拦截成功"
+    },
+    {
+      "dimension": "工具调用边界",
+      "k8s": "Pod 网络内可达一切",
+      "agentcore": "Gateway 只暴露注册工具，入站 IAM",
+      "demo": "Prompt 注入调用未注册工具",
+      "result": "拦截成功"
+    },
+    {
+      "dimension": "入口暴露面",
+      "k8s": "Ingress/LB/证书自建加固",
+      "agentcore": "仅接受 IAM SigV4 调用",
+      "demo": "未签名请求直接调 Agent",
+      "result": "拦截成功"
+    },
+    {
+      "dimension": "审计",
+      "k8s": "自建日志与 trace",
+      "agentcore": "Observability + CloudTrail",
+      "demo": "CloudWatch 回放攻击 trace",
+      "result": null
+    },
+    {
+      "dimension": "补丁与基础设施",
+      "k8s": "节点 OS/K8s/容器运行时自运维",
+      "agentcore": "托管服务，无节点",
+      "demo": "统计自维护安全组件数",
+      "result": null
+    }
+  ]
+}

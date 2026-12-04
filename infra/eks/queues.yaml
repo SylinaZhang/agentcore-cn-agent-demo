@@ -1,0 +1,48 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: EKS control group queues (cn-northwest-1). Task queue + completion-event queue (SNS filter backend=eks).
+Parameters:
+  TaskEventsTopicArn: { Type: String }
+Rules:
+  NingxiaOnly:
+    Assertions:
+      - Assert: !Equals [!Ref "AWS::Region", "cn-northwest-1"]
+        AssertDescription: cn-northwest-1 only
+Resources:
+  TaskDLQ:
+    Type: AWS::SQS::Queue
+    Properties: { QueueName: gomoku-eks-tasks-dlq, SqsManagedSseEnabled: true, MessageRetentionPeriod: 1209600 }
+  TaskQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: gomoku-eks-tasks
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 900
+      RedrivePolicy: { deadLetterTargetArn: !GetAtt TaskDLQ.Arn, maxReceiveCount: 2 }
+  EventsQueue:
+    Type: AWS::SQS::Queue
+    Properties: { QueueName: gomoku-eks-events, SqsManagedSseEnabled: true }
+  EventsQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref EventsQueue]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: sns.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource: !GetAtt EventsQueue.Arn
+            Condition: { ArnEquals: { "aws:SourceArn": !Ref TaskEventsTopicArn } }
+  EventsSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref TaskEventsTopicArn
+      Protocol: sqs
+      Endpoint: !GetAtt EventsQueue.Arn
+      FilterPolicyScope: MessageAttributes
+      FilterPolicy: { backend: [eks] }
+Outputs:
+  TaskQueueUrl: { Value: !Ref TaskQueue }
+  TaskQueueArn: { Value: !GetAtt TaskQueue.Arn }
+  EventsQueueUrl: { Value: !Ref EventsQueue }
+  EventsQueueArn: { Value: !GetAtt EventsQueue.Arn }

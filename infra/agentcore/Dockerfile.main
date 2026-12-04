@@ -1,0 +1,18 @@
+# Main Agent image for AgentCore Runtime (linux/arm64). Build context: repository root.
+# No secrets are baked in: the LLM API key is fetched at runtime from AgentCore Identity.
+ARG BASE_IMAGE=public.ecr.aws/docker/library/python:3.12-slim
+FROM --platform=linux/arm64 ${BASE_IMAGE}
+ARG PIP_INDEX_URL=https://pypi.org/simple
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 DOCKER_CONTAINER=1
+WORKDIR /app
+COPY agents/requirements-agent.txt /app/agents/
+RUN pip install --index-url "${PIP_INDEX_URL}" -r /app/agents/requirements-agent.txt
+COPY agents/__init__.py /app/agents/
+COPY agents/common /app/agents/common
+COPY agents/main /app/agents/main
+COPY agents/eks /app/agents/eks
+RUN useradd -u 10001 -m agent && chown -R agent /app
+USER 10001
+EXPOSE 8080
+# AgentCore Observability: ADOT auto-instrumentation wraps the process.
+CMD ["opentelemetry-instrument", "python", "-m", "agents.main.app"]

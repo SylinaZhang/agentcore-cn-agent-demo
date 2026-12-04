@@ -1,0 +1,16 @@
+# EKS sub-agent worker (same pipeline code as the AgentCore Sub Agent). Build context: repo root.
+ARG BASE_IMAGE=public.ecr.aws/docker/library/python:3.12-slim
+FROM --platform=linux/arm64 ${BASE_IMAGE}
+ARG PIP_INDEX_URL=https://pypi.org/simple
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+WORKDIR /app
+COPY agents/requirements-agent.txt agents/requirements-sub.txt agents/requirements-eks.txt /app/agents/
+RUN pip install --index-url "${PIP_INDEX_URL}" -r /app/agents/requirements-eks.txt
+COPY agents/__init__.py /app/agents/
+COPY agents/common /app/agents/common
+COPY agents/sub /app/agents/sub
+COPY agents/main /app/agents/main
+COPY agents/eks /app/agents/eks
+RUN useradd -u 10001 -m agent && chown -R agent /app
+USER 10001
+CMD ["opentelemetry-instrument", "python", "-m", "agents.eks.worker"]

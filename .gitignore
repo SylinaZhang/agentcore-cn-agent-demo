@@ -1,0 +1,20 @@
+.env
+__pycache__/
+.venv/
+node_modules/
+*.pyc
+.DS_Store
+
+# local deploy config overrides (real endpoint values, never committed)
+infra/agentcore/config.local.env
+infra/eks/config.local.env
+
+# local deploy state
+infra/agentcore/.state.json
+infra/agentcore/.last_deploy.json
+infra/eks/.state.json
+.agentcore.json
+
+# gVisor binaries fetched by infra/eks/deploy.sh
+infra/eks/gvisor/
+infra/eks/.last_deploy.json

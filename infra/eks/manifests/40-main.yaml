@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gomoku-main
+  namespace: gomoku
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: gomoku-main } }
+  template:
+    metadata: { labels: { app: gomoku-main } }
+    spec:
+      serviceAccountName: gomoku-main
+      nodeSelector: { gomoku/role: agents }
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: main
+          image: ${MAIN_IMAGE}
+          ports: [{ containerPort: 8080 }]
+          envFrom: [{ configMapRef: { name: gomoku-config } }]
+          env: [{ name: WORKLOAD_USER_ID, value: gomoku-main }]
+          readinessProbe: { httpGet: { path: /ping, port: 8080 }, periodSeconds: 10 }
+          resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { cpu: "1", memory: 1Gi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } }
+        - name: events
+          image: ${MAIN_IMAGE}
+          command: ["opentelemetry-instrument", "python", "-m", "agents.eks.events"]
+          envFrom: [{ configMapRef: { name: gomoku-config } }]
+          env: [{ name: WORKLOAD_USER_ID, value: gomoku-main }]
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { cpu: 250m, memory: 256Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } }
+---
+# ClusterIP only: reach it with `kubectl port-forward svc/gomoku-main 8080:80 -n gomoku` (no public ingress).
+apiVersion: v1
+kind: Service
+metadata:
+  name: gomoku-main
+  namespace: gomoku
+spec:
+  selector: { app: gomoku-main }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gomoku-main
+  namespace: gomoku
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: gomoku-main }
+  minReplicas: 2
+  maxReplicas: 10
+  metrics: [{ type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 60 } } }]

@@ -1,0 +1,19 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "Gateway", "Effect": "Allow", "Action": "bedrock-agentcore:InvokeGateway",
+     "Resource": "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:gateway/gomoku-gateway-*"},
+    {"Sid": "WorkloadToken", "Effect": "Allow", "Action": "bedrock-agentcore:GetWorkloadAccessTokenForUserId",
+     "Resource": ["arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:workload-identity-directory/default",
+                  "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:workload-identity-directory/default/workload-identity/gomoku_eks"]},
+    {"Sid": "ApiKey", "Effect": "Allow", "Action": "bedrock-agentcore:GetResourceApiKey",
+     "Resource": ["arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:token-vault/default",
+                  "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:token-vault/default/apikeycredentialprovider/overseas-bedrock-proxy",
+                  "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:workload-identity-directory/default",
+                  "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:workload-identity-directory/default/workload-identity/gomoku_eks"]},
+    {"Sid": "VaultSecret", "Effect": "Allow", "Action": "secretsmanager:GetSecretValue",
+     "Resource": "arn:aws-cn:secretsmanager:cn-northwest-1:${ACCOUNT}:secret:bedrock-agentcore-identity!default/apikey/overseas-bedrock-proxy*"},
+    {"Sid": "Consume", "Effect": "Allow", "Action": ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility"],
+     "Resource": "${TASK_QUEUE_ARN}"}
+  ]
+}

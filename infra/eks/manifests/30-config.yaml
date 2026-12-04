@@ -1,0 +1,27 @@
+# Configuration only - no secrets. LLM key comes from AgentCore Identity (workload identity gomoku_eks).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gomoku-config
+  namespace: gomoku
+data:
+  AWS_REGION: cn-northwest-1
+  AWS_DEFAULT_REGION: cn-northwest-1
+  AGENT_BACKEND: eks
+  LLM_BASE_URL: "${LLM_BASE_URL}"
+  LLM_MODEL: "${LLM_MODEL}"
+  TASKS_TABLE: agent_tasks
+  CONNECTIONS_TABLE: ws_connections
+  GATEWAY_URL: "${GATEWAY_URL}"
+  TASK_QUEUE_URL: "${TASK_QUEUE_URL}"
+  EVENTS_QUEUE_URL: "${EVENTS_QUEUE_URL}"
+  SANDBOX_IMAGE: "${SANDBOX_IMAGE}"
+  WORKLOAD_IDENTITY_NAME: gomoku_eks
+  # Observability outside AgentCore: must run and configure an ADOT collector yourself.
+  AGENT_OBSERVABILITY_ENABLED: "true"
+  OTEL_PYTHON_DISTRO: aws_distro
+  OTEL_PYTHON_CONFIGURATOR: aws_configurator
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://adot-collector.gomoku:4318
+  OTEL_RESOURCE_ATTRIBUTES: "service.name=gomoku-eks,deployment.environment.name=poc"

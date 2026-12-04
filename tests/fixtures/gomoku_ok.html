@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五子棋</title>
+<style>
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; display: flex; flex-direction: column; align-items: center; background: #f4efe6; margin: 0; padding: 16px; }
+  #board { display: grid; grid-template-columns: repeat(15, 32px); grid-template-rows: repeat(15, 32px); background: #deb887; border: 2px solid #8b5a2b; }
+  .cell { width: 32px; height: 32px; box-sizing: border-box; border: 1px solid rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .stone { width: 26px; height: 26px; border-radius: 50%; }
+  .p1 { background: radial-gradient(circle at 30% 30%, #666, #000); }
+  .p2 { background: radial-gradient(circle at 30% 30%, #fff, #ccc); border: 1px solid #999; }
+  .controls { margin: 12px 0; display: flex; gap: 8px; align-items: center; }
+  button { padding: 6px 14px; font-size: 14px; }
+  #status { font-size: 18px; margin: 8px 0; min-height: 24px; }
+</style>
+</head>
+<body>
+<h1>五子棋</h1>
+<div id="status">黑方落子</div>
+<div class="controls">
+  <button id="undo">悔棋</button>
+  <button id="restart">重新开始</button>
+  <label><input type="checkbox" id="ai-toggle"> 人机模式（白方 AI）</label>
+</div>
+<div id="board"></div>
+<script id="gomoku-rules">
+const BOARD_SIZE = 15;
+function countDir(board, row, col, dr, dc, player) {
+  let n = 0, r = row + dr, c = col + dc;
+  while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) { n++; r += dr; c += dc; }
+  return n;
+}
+function checkWin(board, row, col, player) {
+  if (board[row][col] !== player) return false;
+  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  for (const [dr, dc] of dirs) {
+    if (1 + countDir(board, row, col, dr, dc, player) + countDir(board, row, col, -dr, -dc, player) >= 5) return true;
+  }
+  return false;
+}
+function isDraw(board) {
+  for (const row of board) for (const v of row) if (v === 0) return false;
+  return true;
+}
+</script>
+<script>
+(function () {
+  const boardEl = document.getElementById("board");
+  const statusEl = document.getElementById("status");
+  const aiToggle = document.getElementById("ai-toggle");
+  let board, current, history, over;
+  const names = { 1: "黑方", 2: "白方" };
+
+  function reset() {
+    board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
+    current = 1; history = []; over = false;
+    render(); statusEl.textContent = "黑方落子";
+  }
+  function render() {
+    boardEl.innerHTML = "";
+    for (let r = 0; r < BOARD_SIZE; r++) for (let c = 0; c < BOARD_SIZE; c++) {
+      const cell = document.createElement("div");
+      cell.className = "cell"; cell.dataset.row = r; cell.dataset.col = c;
+      if (board[r][c]) { const s = document.createElement("div"); s.className = "stone p" + board[r][c]; cell.appendChild(s); }
+      boardEl.appendChild(cell);
+    }
+  }
+  function play(r, c) {
+    if (over || board[r][c] !== 0) return false;
+    board[r][c] = current; history.push([r, c, current]);
+    if (checkWin(board, r, c, current)) { over = true; statusEl.textContent = names[current] + "获胜！"; }
+    else if (isDraw(board)) { over = true; statusEl.textContent = "平局"; }
+    else { current = 3 - current; statusEl.textContent = names[current] + "落子"; }
+    render(); return true;
+  }
+  function aiMove() {
+    let best = null, bestScore = -1;
+    for (let r = 0; r < BOARD_SIZE; r++) for (let c = 0; c < BOARD_SIZE; c++) {
+      if (board[r][c]) continue;
+      let score = 0;
+      for (const p of [2, 1]) { board[r][c] = p; if (checkWin(board, r, c, p)) score = Math.max(score, p === 2 ? 1000 : 900); board[r][c] = 0; }
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const rr = r + dr, cc = c + dc;
+        if ((dr || dc) && rr >= 0 && rr < BOARD_SIZE && cc >= 0 && cc < BOARD_SIZE && board[rr][cc]) score += 2;
+      }
+      score += 1 - (Math.abs(r - 7) + Math.abs(c - 7)) / 28;
+      if (score > bestScore) { bestScore = score; best = [r, c]; }
+    }
+    if (best) play(best[0], best[1]);
+  }
+  boardEl.addEventListener("click", (e) => {
+    const cell = e.target.closest(".cell"); if (!cell) return;
+    if (play(+cell.dataset.row, +cell.dataset.col) && aiToggle.checked && !over && current === 2) setTimeout(aiMove, 150);
+  });
+  document.getElementById("undo").addEventListener("click", () => {
+    const steps = aiToggle.checked && history.length >= 2 && history[history.length - 1][2] === 2 ? 2 : 1;
+    for (let i = 0; i < steps && history.length; i++) { const [r, c, p] = history.pop(); board[r][c] = 0; current = p; }
+    over = false; statusEl.textContent = names[current] + "落子"; render();
+  });
+  document.getElementById("restart").addEventListener("click", reset);
+  reset();
+})();
+</script>
+</body>
+</html>

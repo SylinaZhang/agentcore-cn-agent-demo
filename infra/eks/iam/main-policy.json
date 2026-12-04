@@ -1,0 +1,77 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Gateway",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:InvokeGateway",
+      "Resource": "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:gateway/gomoku-gateway-*"
+    },
+    {
+      "Sid": "WorkloadToken",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:GetWorkloadAccessTokenForUserId",
+      "Resource": [
+        "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:workload-identity-directory/default",
+        "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:workload-identity-directory/default/workload-identity/gomoku_eks"
+      ]
+    },
+    {
+      "Sid": "ApiKey",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:GetResourceApiKey",
+      "Resource": [
+        "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:token-vault/default",
+        "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:token-vault/default/apikeycredentialprovider/overseas-bedrock-proxy",
+        "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:workload-identity-directory/default",
+        "arn:aws-cn:bedrock-agentcore:cn-northwest-1:${ACCOUNT}:workload-identity-directory/default/workload-identity/gomoku_eks"
+      ]
+    },
+    {
+      "Sid": "VaultSecret",
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": "arn:aws-cn:secretsmanager:cn-northwest-1:${ACCOUNT}:secret:bedrock-agentcore-identity!default/apikey/overseas-bedrock-proxy*"
+    },
+    {
+      "Sid": "Enqueue",
+      "Effect": "Allow",
+      "Action": "sqs:SendMessage",
+      "Resource": "${TASK_QUEUE_ARN}"
+    },
+    {
+      "Sid": "Events",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:ReceiveMessage",
+        "sqs:DeleteMessage"
+      ],
+      "Resource": "${EVENTS_QUEUE_ARN}"
+    },
+    {
+      "Sid": "Claim",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:UpdateItem",
+        "dynamodb:GetItem"
+      ],
+      "Resource": "arn:aws-cn:dynamodb:cn-northwest-1:${ACCOUNT}:table/agent_tasks"
+    },
+    {
+      "Sid": "AdotCollector",
+      "Effect": "Allow",
+      "Action": [
+        "xray:PutTraceSegments",
+        "xray:PutTelemetryRecords",
+        "xray:GetSamplingRules",
+        "xray:GetSamplingTargets",
+        "cloudwatch:PutMetricData",
+        "logs:PutLogEvents",
+        "logs:CreateLogStream",
+        "logs:CreateLogGroup",
+        "logs:DescribeLogStreams"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

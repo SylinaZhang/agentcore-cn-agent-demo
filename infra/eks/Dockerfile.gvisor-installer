@@ -1,0 +1,7 @@
+# gVisor installer image: carries runsc + containerd shim so nodes in cn-northwest-1 pull them from
+# ECR (fast, in-region) instead of downloading ~75 MB from storage.googleapis.com (~20 KB/s from China).
+# Build context: infra/eks/gvisor/ (deploy.sh downloads and sha512-verifies the two binaries there).
+ARG BASE_IMAGE=public.ecr.aws/docker/library/alpine:3.20
+FROM --platform=linux/arm64 ${BASE_IMAGE}
+COPY runsc containerd-shim-runsc-v1 /gvisor/
+RUN chmod 0755 /gvisor/runsc /gvisor/containerd-shim-runsc-v1

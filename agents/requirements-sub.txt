@@ -1,0 +1,3 @@
+-r requirements-agent.txt
+# AgentCore Browser automation over CDP
+playwright>=1.48

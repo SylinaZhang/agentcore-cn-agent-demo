@@ -1,0 +1,14 @@
+[project]
+name = "agentcore-cn-gamecreation"
+version = "0.1.0"
+description = "AgentCore x AgentScope async multi-agent Gomoku demo (China region, cn-northwest-1)"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+markers = [
+  "integration: calls the real overseas LLM proxy / AWS; only runs with RUN_INTEGRATION=1",
+]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::pydantic.warnings.PydanticDeprecatedSince20"]

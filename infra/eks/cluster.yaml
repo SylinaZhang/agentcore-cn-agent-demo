@@ -1,0 +1,35 @@
+# eksctl ClusterConfig - EKS control group (cn-northwest-1). Generated; review before use.
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: gomoku-eks
+  region: cn-northwest-1
+  version: "1.33"
+iam:
+  withOIDC: true            # IRSA: pods get temporary role credentials, no access keys
+addons:
+  - name: vpc-cni
+    configurationValues: '{"enableNetworkPolicy": "true"}'   # needed to enforce sandbox NetworkPolicy
+  - name: coredns
+  - name: kube-proxy
+  - name: eks-pod-identity-agent
+managedNodeGroups:
+  - name: agents
+    instanceType: m7g.large          # arm64, same images as AgentCore
+    minSize: 2
+    maxSize: 6
+    desiredCapacity: 2
+    privateNetworking: true
+    labels: { gomoku/role: agents }
+  - name: sandbox                    # dedicated, tainted nodes for untrusted code under gVisor
+    instanceType: m7g.large
+    minSize: 1
+    maxSize: 4
+    desiredCapacity: 1
+    privateNetworking: true
+    labels: { gomoku/sandbox: "true" }
+    taints:
+      - { key: gomoku/sandbox, value: "true", effect: NoSchedule }
+cloudWatch:
+  clusterLogging:
+    enableTypes: ["api", "audit", "authenticator"]

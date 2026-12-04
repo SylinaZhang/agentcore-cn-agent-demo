@@ -1,0 +1,41 @@
+# Installs runsc + containerd shim on sandbox nodes. This privileged component is exactly the
+# kind of infrastructure AgentCore Code Interpreter removes. The binaries ship inside the image
+# (pinned release, sha512-verified at build time by deploy.sh).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: gvisor-installer
+  namespace: kube-system
+spec:
+  selector: { matchLabels: { app: gvisor-installer } }
+  template:
+    metadata: { labels: { app: gvisor-installer } }
+    spec:
+      nodeSelector: { gomoku/sandbox: "true" }
+      tolerations: [{ key: gomoku/sandbox, operator: Exists, effect: NoSchedule }]
+      hostPID: true
+      containers:
+        - name: install
+          image: ${GVISOR_INSTALLER_IMAGE}
+          securityContext: { privileged: true }
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              cp /gvisor/runsc /gvisor/containerd-shim-runsc-v1 /host/usr/local/bin/
+              # containerd 2.x (config version 3) uses the cri.v1.runtime plugin id; 1.x uses grpc.v1.cri.
+              CFG=/host/etc/containerd/config.toml
+              if grep -q '^version = 3' $CFG; then
+                # drop a stale 1.x-style runsc entry left by an earlier install, then add the 2.x one
+                sed -i '/grpc.v1.cri".containerd.runtimes.runsc/,+1d' $CFG
+                if ! grep -q "cri.v1.runtime'.containerd.runtimes.runsc" $CFG; then
+                  printf "\n[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runsc]\n  runtime_type = 'io.containerd.runsc.v1'\n" >> $CFG
+                  chroot /host systemctl restart containerd
+                fi
+              elif ! grep -q runsc $CFG; then
+                printf "\n[plugins.\"io.containerd.grpc.v1.cri\".containerd.runtimes.runsc]\n  runtime_type = \"io.containerd.runsc.v1\"\n" >> $CFG
+                chroot /host systemctl restart containerd
+              fi
+              sleep infinity
+          volumeMounts: [{ name: host, mountPath: /host }]
+      volumes: [{ name: host, hostPath: { path: / } }]
