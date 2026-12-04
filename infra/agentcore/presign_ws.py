@@ -1,13 +1,16 @@
 """Generate a SigV4-presigned WebSocket URL for the chat page ($connect route uses AWS_IAM).
 
-Runs on the operator's machine with *role* credentials (aws sso login / assumed role). The URL
-is short-lived (default 5 minutes to connect). No long-term keys are involved.
+Runs on the operator's machine with *role* credentials (aws sso login / assumed role). IAM-user
+long-term keys are refused unless ALLOW_IAM_USER_KEYS=1. The URL is short-lived (default 5 minutes
+to connect).
 
   python infra/agentcore/presign_ws.py --url wss://<api>.execute-api.cn-northwest-1.amazonaws.com.cn/prod
 """
 from __future__ import annotations
 
 import argparse
+import os
+import sys
 import urllib.parse
 import uuid
 
@@ -26,7 +29,10 @@ def presign(ws_url: str, session_id: str, expires: int = 300, session=None) -> s
         raise SystemExit("no AWS credentials; run `aws sso login` or assume the operator role first")
     frozen = creds.get_frozen_credentials()
     if frozen.access_key.startswith("AKIA"):
-        raise SystemExit("refusing to sign with long-term IAM user keys; use role credentials")
+        if os.environ.get("ALLOW_IAM_USER_KEYS") != "1":
+            raise SystemExit("refusing to sign with long-term IAM user keys; use role credentials, "
+                             "or set ALLOW_IAM_USER_KEYS=1 to allow")
+        print("WARNING: signing with IAM user long-term keys (ALLOW_IAM_USER_KEYS=1)", file=sys.stderr)
     https = "https://" + ws_url[len("wss://"):]
     url = https + ("&" if "?" in https else "?") + urllib.parse.urlencode({"session_id": session_id})
     req = AWSRequest(method="GET", url=url)

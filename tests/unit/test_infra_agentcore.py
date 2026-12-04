@@ -190,7 +190,10 @@ def test_adot_dependency():
 
 def test_deploy_scripts_region_and_key_guards():
     deploy = (ROOT / "infra/agentcore/deploy.sh").read_text()
-    assert 'cn-northwest-1' in deploy and "AKIA*" in deploy
+    assert 'cn-northwest-1' in deploy
+    for script in (deploy, (ROOT / "infra/eks/deploy.sh").read_text()):
+        # IAM users are refused by default, allowed only with the explicit opt-in.
+        assert '*":user/"*' in script and '"${ALLOW_IAM_USER_KEYS:-}" == "1"' in script and "exit 1" in script
     assert "enable_observability.py" in deploy
     destroy = (ROOT / "infra/agentcore/destroy.sh").read_text()
     assert "Type 'yes'" in destroy and "overseas-bedrock-proxy is NOT touched" in destroy
@@ -203,9 +206,10 @@ def test_transaction_search_policy():
     assert all(r.startswith("arn:aws-cn:logs:cn-northwest-1:123456789012:") for r in p["Resource"])
 
 
-def test_presign_ws():
+def test_presign_ws(monkeypatch):
     import boto3
     from infra.agentcore.presign_ws import presign
+    monkeypatch.delenv("ALLOW_IAM_USER_KEYS", raising=False)
     s = boto3.Session(aws_access_key_id="ASIATESTTEMPORARY", aws_secret_access_key="x",
                       aws_session_token="t", region_name="cn-northwest-1")
     url = presign("wss://abc.execute-api.cn-northwest-1.amazonaws.com.cn/prod", "sess-12345678", session=s)
@@ -214,6 +218,9 @@ def test_presign_ws():
     lt = boto3.Session(aws_access_key_id="AKIAABCDEFGHIJKLMNOP", aws_secret_access_key="x", region_name="cn-northwest-1")
     with pytest.raises(SystemExit):
         presign("wss://abc.execute-api.cn-northwest-1.amazonaws.com.cn/prod", "s", session=lt)
+    # Explicit opt-in allows IAM user keys on the operator machine.
+    monkeypatch.setenv("ALLOW_IAM_USER_KEYS", "1")
+    assert presign("wss://abc.execute-api.cn-northwest-1.amazonaws.com.cn/prod", "s", session=lt).startswith("wss://")
 
 
 def test_runtime_env_forwards_price_overrides(monkeypatch):

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One-command deploy of the AgentCore side (cn-northwest-1). Generated script - review before running.
 # Prerequisites: AWS CLI v2 with ROLE credentials (aws sso login / assumed role; IAM-user keys are
-# refused), Docker with buildx, Python 3.12, and the pre-created Identity API key provider
-# "overseas-bedrock-proxy" in cn-northwest-1.
+# refused unless ALLOW_IAM_USER_KEYS=1), Docker with buildx, Python 3.12, and the pre-created Identity
+# API key provider "overseas-bedrock-proxy" in cn-northwest-1.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source infra/agentcore/config.env
@@ -14,10 +14,21 @@ START=$(date +%s)
 # Use the project venv (Python 3.12 + deps) when present; system python3 may be too old / lack httpx.
 PY="python3"; [[ -x .venv/bin/python ]] && PY="$PWD/.venv/bin/python"
 
-KEY_ID=$(aws configure get aws_access_key_id 2>/dev/null || true)
-if [[ "$KEY_ID" == AKIA* ]]; then echo "Refusing: long-term IAM user access key configured. Use role credentials."; exit 1; fi
+# Credentials guard. Default: refuse IAM-user long-term keys (the demo's "zero long-term keys" stance).
+# ALLOW_IAM_USER_KEYS=1 lets an IAM user deploy anyway. This affects only the operator's machine:
+# the deployed agents, Lambdas and sandbox always run on temporary role credentials.
+CALLER_ARN=$(aws sts get-caller-identity --query Arn --output text)
+if [[ "$CALLER_ARN" == *":user/"* ]]; then
+  if [[ "${ALLOW_IAM_USER_KEYS:-}" == "1" ]]; then
+    echo "WARNING: deploying with IAM user long-term credentials ($CALLER_ARN), allowed by ALLOW_IAM_USER_KEYS=1."
+  else
+    echo "Refusing: caller is an IAM user ($CALLER_ARN). Use role credentials (SSO / assume-role),"
+    echo "or re-run with ALLOW_IAM_USER_KEYS=1 to allow IAM user keys (see docs, deploy guide section 1.2)."
+    exit 1
+  fi
+fi
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
-echo "Account $ACCOUNT, caller $(aws sts get-caller-identity --query Arn --output text)"
+echo "Account $ACCOUNT, caller $CALLER_ARN"
 
 echo "== 1/7 verify Identity provider overseas-bedrock-proxy"
 aws bedrock-agentcore-control get-api-key-credential-provider --name overseas-bedrock-proxy \

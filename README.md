@@ -61,6 +61,7 @@ agents/eks       EKS 对照组适配：SQS 派发与 worker、K8s Job + gVisor �
 frontend         聊天页 index.html、对比面板 dashboard.html
 infra/agentcore  基础栈模板、AgentCore 资源脚本、Dockerfile、一键部署与销毁、安全演示
 infra/eks        EKS 对照组：集群配置、K8s 清单、IRSA 策略、一键部署与销毁
+infra/deployer   部署角色：权限策略、创建、使用、删除脚本（只有 IAM 用户时使用）
 infra/bench      压测、资产统计、对比数据生成
 docs             价值总览、架构、安全对比、部署手册、演示脚本、FAQ、实测数据
 tests            单元测试（全 mock）与集成测试（需真实模型端点）
@@ -68,7 +69,7 @@ tests            单元测试（全 mock）与集成测试（需真实模型端�
 
 ## 快速开始
 
-前提：AWS CLI v2 使用**角色凭证**（SSO 或 assume-role，脚本会拒绝 IAM 用户长期密钥）、Docker buildx、Python 3.12，以及中国区宁夏账号。
+前提：AWS CLI v2 凭证、Docker buildx、Python 3.12，以及中国区宁夏账号。凭证推荐 SSO 或部署角色；只有 IAM 用户时，可用 `infra/deployer/create-deployer-role.sh` 创建部署角色，或加 `ALLOW_IAM_USER_KEYS=1` 直接部署，见 [docs/03](docs/03-部署手册.md) 第 1.2 节。
 
 ```bash
 # 1. 安装依赖并跑单元测试（全 mock，不连云）

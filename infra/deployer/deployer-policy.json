@@ -1,0 +1,42 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AgentCoreSideFullAccess",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:*",
+        "cloudformation:*",
+        "iam:*",
+        "s3:*",
+        "ecr:*",
+        "dynamodb:*",
+        "lambda:*",
+        "sns:*",
+        "events:*",
+        "apigateway:*",
+        "execute-api:*",
+        "logs:*",
+        "xray:*",
+        "cloudwatch:*",
+        "application-signals:*",
+        "secretsmanager:*",
+        "sts:GetCallerIdentity"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "EksControlGroupFullAccess",
+      "Effect": "Allow",
+      "Action": [
+        "eks:*",
+        "ec2:*",
+        "autoscaling:*",
+        "sqs:*",
+        "ssm:GetParameter",
+        "ssm:GetParameters"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

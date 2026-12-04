@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One-command deploy of the EKS control group (cn-northwest-1). Generated - review before running.
-# Needs: aws CLI (role credentials), eksctl, kubectl, docker buildx, envsubst. AgentCore stack first.
+# Needs: aws CLI (role credentials; IAM-user keys refused unless ALLOW_IAM_USER_KEYS=1), eksctl, kubectl,
+# docker buildx, envsubst. AgentCore stack first.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source infra/eks/config.env
@@ -8,8 +9,16 @@ source infra/eks/config.env
 [[ "$LLM_BASE_URL" != *"<"* ]] || { echo "Set LLM_BASE_URL in infra/eks/config.env or config.local.env (still the placeholder)"; exit 1; }
 export AWS_REGION AWS_DEFAULT_REGION="$AWS_REGION" LLM_BASE_URL LLM_MODEL INSTALLER_IMAGE GVISOR_RELEASE_URL ADOT_IMAGE
 [[ "$AWS_REGION" == "cn-northwest-1" ]] || { echo "AWS_REGION must be cn-northwest-1"; exit 1; }
-KEY_ID=$(aws configure get aws_access_key_id 2>/dev/null || true)
-[[ "$KEY_ID" != AKIA* ]] || { echo "Refusing long-term IAM user keys; use role credentials."; exit 1; }
+CALLER_ARN=$(aws sts get-caller-identity --query Arn --output text)
+if [[ "$CALLER_ARN" == *":user/"* ]]; then
+  if [[ "${ALLOW_IAM_USER_KEYS:-}" == "1" ]]; then
+    echo "WARNING: deploying with IAM user long-term credentials ($CALLER_ARN), allowed by ALLOW_IAM_USER_KEYS=1."
+  else
+    echo "Refusing: caller is an IAM user ($CALLER_ARN). Use role credentials (SSO / assume-role),"
+    echo "or re-run with ALLOW_IAM_USER_KEYS=1 to allow IAM user keys (see docs, deploy guide section 1.2)."
+    exit 1
+  fi
+fi
 START=$(date +%s)
 export ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 out() { aws cloudformation describe-stacks --stack-name "$1" --query "Stacks[0].Outputs[?OutputKey=='$2'].OutputValue" --output text; }
