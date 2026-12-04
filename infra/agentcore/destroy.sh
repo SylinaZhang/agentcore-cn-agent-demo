@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # One-command teardown of the AgentCore side (cn-northwest-1). DESTRUCTIVE: deletes the runtimes,
-# gateway, built-in tool resources, the base stack (DynamoDB tables, artifacts, Lambdas, roles)
-# and the deployment bucket. The Identity provider overseas-bedrock-proxy is NOT touched.
+# gateway (and its log/trace deliveries), built-in tool resources, the base stack (DynamoDB tables,
+# artifacts, Lambdas, roles), the demo log groups and the deployment bucket.
+# The Identity provider overseas-bedrock-proxy is NOT touched.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source infra/agentcore/config.env
@@ -25,6 +26,10 @@ PY
 fi
 aws cloudformation delete-stack --stack-name "$STACK_NAME"
 aws cloudformation wait stack-delete-complete --stack-name "$STACK_NAME"
+# Lambda log groups are created by Lambda at first invocation, not by the stack, so the stack leaves them.
+for fn in completion-callback gateway-tools timeout-sweeper ws-handler; do
+  aws logs delete-log-group --log-group-name "/aws/lambda/${PROJECT_NAME}-${fn}" 2>/dev/null || true
+done
 DEPLOY_BUCKET="${PROJECT_NAME}-deploy-${ACCOUNT}"
 aws s3 rb "s3://$DEPLOY_BUCKET" --force 2>/dev/null || true
 echo "Destroyed."

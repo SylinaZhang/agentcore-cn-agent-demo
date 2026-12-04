@@ -38,6 +38,43 @@ from agents.common.gateway import TOOL_TARGET  # noqa: E402
 from agents.lambdas.gateway_tools import TOOL_SCHEMAS  # noqa: E402
 
 STATE = Path(__file__).with_name(".state.json")
+
+
+def _ignore_missing(fn, **kwargs) -> None:
+    """Call a delete API; an already-deleted resource is not an error."""
+    try:
+        fn(**kwargs)
+    except Exception as e:  # botocore ClientError or a stub's exception
+        code = getattr(e, "response", {}).get("Error", {}).get("Code", "")
+        if code not in ("ResourceNotFoundException", "NotFoundException"):
+            raise
+
+
+def delete_gateway_delivery(logs: Any, gateway_id: str) -> None:
+    """Undo enable_observability.enable_gateway_delivery: deliveries, sources, destinations."""
+    sources = (f"{gateway_id}-logs", f"{gateway_id}-traces")
+    token = None
+    while True:
+        page = logs.describe_deliveries(**({"nextToken": token} if token else {}))
+        for d in page.get("deliveries", []):
+            if d.get("deliverySourceName") in sources:
+                _ignore_missing(logs.delete_delivery, id=d["id"])
+        token = page.get("nextToken")
+        if not token:
+            break
+    for name in sources:
+        _ignore_missing(logs.delete_delivery_source, name=name)
+    for name in (f"{gateway_id}-logs-dst", f"{gateway_id}-traces-dst"):
+        _ignore_missing(logs.delete_delivery_destination, name=name)
+
+
+def demo_log_groups(state: dict) -> list[str]:
+    """Log groups created by the runtimes and the gateway delivery (Lambda groups: destroy.sh)."""
+    groups = [f"/aws/bedrock-agentcore/runtimes/{state[k]['id']}-DEFAULT"
+              for k in ("main_runtime", "sub_runtime") if state.get(k)]
+    if state.get("gateway"):
+        groups.append(f"/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/{state['gateway']['id']}")
+    return groups
 PROJECT = os.getenv("PROJECT_NAME", "gomoku")
 NAMES = {
     "ci": f"{PROJECT}_sandbox_nr",  # _nr: no execution role (IMDS then serves no credentials at all)
@@ -119,8 +156,15 @@ def sub_runtime_policy(sub_arn: str, main_role_arn: str) -> dict:
 
 
 class AgentCoreDeployer:
-    def __init__(self, control: Any = None) -> None:
+    def __init__(self, control: Any = None, logs: Any = None) -> None:
         self.c = control or boto3.client("bedrock-agentcore-control", region_name=REGION)
+        self._logs = logs
+
+    @property
+    def logs(self) -> Any:
+        if self._logs is None:
+            self._logs = boto3.client("logs", region_name=REGION)
+        return self._logs
 
     # ---- identity (verify only) ---------------------------------------------------------
     def verify_identity_provider(self) -> str:
@@ -234,6 +278,8 @@ class AgentCoreDeployer:
                     pass
         gw = state.get("gateway")
         if gw:
+            # Log/trace deliveries first: they reference the gateway as their source.
+            delete_gateway_delivery(self.logs, gw["id"])
             for t in self.c.list_gateway_targets(gatewayIdentifier=gw["id"]).get("items", []):
                 self.c.delete_gateway_target(gatewayIdentifier=gw["id"], targetId=t["targetId"])
             time.sleep(5)
@@ -242,6 +288,8 @@ class AgentCoreDeployer:
             self.c.delete_browser(browserId=state["browser_id"])
         if state.get("code_interpreter_id"):
             self.c.delete_code_interpreter(codeInterpreterId=state["code_interpreter_id"])
+        for group in demo_log_groups(state):
+            _ignore_missing(self.logs.delete_log_group, logGroupName=group)
         # The Identity provider overseas-bedrock-proxy is owned by the customer and is NOT deleted.
         if STATE.exists():
             STATE.unlink()

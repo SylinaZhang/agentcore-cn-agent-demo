@@ -225,3 +225,74 @@ def test_runtime_env_forwards_price_overrides(monkeypatch):
     monkeypatch.setenv("PRICE_OUTPUT_PER_MTOK", "1.5")
     env = runtime_env(OUTPUTS, LLM, {})
     assert env["PRICE_INPUT_PER_MTOK"] == "0.5" and env["PRICE_OUTPUT_PER_MTOK"] == "1.5"
+
+
+# ---------- teardown completeness ----------
+class _NotFound(Exception):
+    response = {"Error": {"Code": "ResourceNotFoundException"}}
+
+
+class _LogsStub:
+    def __init__(self, deliveries, missing=()):
+        self.pages = deliveries
+        self.missing = set(missing)
+        self.calls = []
+
+    def describe_deliveries(self, **kw):
+        i = int(kw.get("nextToken", 0))
+        page = {"deliveries": self.pages[i]}
+        if i + 1 < len(self.pages):
+            page["nextToken"] = str(i + 1)
+        return page
+
+    def _rec(self, op, key):
+        self.calls.append((op, key))
+        if key in self.missing:
+            raise _NotFound()
+
+    def delete_delivery(self, id):
+        self._rec("delivery", id)
+
+    def delete_delivery_source(self, name):
+        self._rec("source", name)
+
+    def delete_delivery_destination(self, name):
+        self._rec("destination", name)
+
+    def delete_log_group(self, logGroupName):
+        self._rec("group", logGroupName)
+
+
+def test_delete_gateway_delivery_removes_everything_it_created():
+    from infra.agentcore.agentcore_resources import delete_gateway_delivery
+    logs = _LogsStub([[{"id": "d1", "deliverySourceName": "gw-1-logs"}, {"id": "other", "deliverySourceName": "x"}],
+                      [{"id": "d2", "deliverySourceName": "gw-1-traces"}]],
+                     missing={"gw-1-traces-dst"})  # already gone: must not raise
+    delete_gateway_delivery(logs, "gw-1")
+    assert ("delivery", "d1") in logs.calls and ("delivery", "d2") in logs.calls
+    assert ("delivery", "other") not in logs.calls  # never touches unrelated deliveries
+    assert {("source", "gw-1-logs"), ("source", "gw-1-traces"),
+            ("destination", "gw-1-logs-dst"), ("destination", "gw-1-traces-dst")} <= set(logs.calls)
+
+
+def test_demo_log_groups_from_state():
+    from infra.agentcore.agentcore_resources import demo_log_groups
+    state = {"main_runtime": {"id": "gomoku_main-A"}, "sub_runtime": {"id": "gomoku_sub-B"}, "gateway": {"id": "gw-1"}}
+    assert demo_log_groups(state) == [
+        "/aws/bedrock-agentcore/runtimes/gomoku_main-A-DEFAULT",
+        "/aws/bedrock-agentcore/runtimes/gomoku_sub-B-DEFAULT",
+        "/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/gw-1",
+    ]
+    assert demo_log_groups({}) == []
+
+
+def test_destroy_scripts_cover_every_created_repo_and_log_group():
+    eks_deploy = (ROOT / "infra/eks/deploy.sh").read_text()
+    eks_destroy = (ROOT / "infra/eks/destroy.sh").read_text()
+    for repo in set(re.findall(r"gomoku-eks-[a-z]+", eks_deploy)) & {"gomoku-eks-worker", "gomoku-eks-sandbox", "gomoku-eks-gvisor"}:
+        assert repo in eks_destroy, repo
+    assert "/aws/eks/${CLUSTER_NAME}/cluster" in eks_destroy
+    ac_destroy = (ROOT / "infra/agentcore/destroy.sh").read_text()
+    template = (ROOT / "infra/agentcore/template.yaml").read_text()
+    for fn in re.findall(r'FunctionName: !Sub "\$\{ProjectName\}-([a-z-]+)"', template):
+        assert fn in ac_destroy, fn
