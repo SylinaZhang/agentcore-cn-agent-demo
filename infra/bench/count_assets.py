@@ -13,7 +13,8 @@ AGENTCORE_DEPLOY = ["infra/agentcore/Dockerfile.main", "infra/agentcore/Dockerfi
                     "infra/agentcore/agentcore_resources.py"]
 EKS_DEPLOY = ["infra/eks/cluster.yaml", "infra/eks/queues.yaml", "infra/eks/config.env", "infra/eks/deploy.sh",
               "infra/eks/destroy.sh", "infra/eks/Dockerfile.worker", "infra/eks/Dockerfile.sandbox-runner",
-              "infra/eks/iam/main-policy.json", "infra/eks/iam/worker-policy.json"]
+              "infra/eks/Dockerfile.gvisor-installer", "infra/eks/iam/main-policy.json",
+              "infra/eks/iam/worker-policy.json"]
 # agents/main/app.py is shared (the EKS main pod runs the same entrypoint), so it is not counted.
 AGENTCORE_ADAPTERS = ["agents/main/dispatch.py", "agents/sub/browser.py", "agents/common/runtime_client.py",
                       "agents/sub/app.py"]

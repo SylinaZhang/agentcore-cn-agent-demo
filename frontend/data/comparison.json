@@ -1,6 +1,6 @@
 {
   "region": "cn-northwest-1",
-  "generated_at": "2026-12-03T10:00:05+00:00",
+  "generated_at": "2026-12-04T14:35:25+00:00",
   "dimensions": [
     {
       "key": "isolation",
@@ -71,11 +71,11 @@
       "key": "effort",
       "name": "上线工作量",
       "agentcore": {
-        "value": "6 个文件 / 350 行，部署耗时 508 秒（实测）",
+        "value": "6 个文件 / 408 行，部署耗时 754 秒（实测）",
         "method": "assets.agentcore"
       },
       "eks": {
-        "value": "17 个文件 / 545 行，部署耗时 161 秒（实测）",
+        "value": "18 个文件 / 561 行，部署耗时 1387 秒（实测）",
         "method": "assets.eks"
       },
       "method": "配置文件数、代码行数（静态统计）；部署耗时由 deploy.sh 记录"
@@ -141,7 +141,7 @@
     },
     "agentcore": {
       "config_files": 6,
-      "deploy_loc": 350,
+      "deploy_loc": 408,
       "adapter_loc": 237,
       "instrumentation_loc": 3,
       "sandbox_components": 1,
@@ -156,8 +156,8 @@
       "method": "仓库静态统计：非空非注释行；埋点 = 启动命令包装（Transaction Search 与业务 span 两边共用，计入 shared）"
     },
     "eks": {
-      "config_files": 17,
-      "deploy_loc": 545,
+      "config_files": 18,
+      "deploy_loc": 561,
       "adapter_loc": 212,
       "instrumentation_loc": 60,
       "sandbox_components": 8,
@@ -179,6 +179,7 @@
         "infra/eks/destroy.sh",
         "infra/eks/Dockerfile.worker",
         "infra/eks/Dockerfile.sandbox-runner",
+        "infra/eks/Dockerfile.gvisor-installer",
         "infra/eks/iam/main-policy.json",
         "infra/eks/iam/worker-policy.json",
         "infra/eks/manifests/00-namespaces.yaml",

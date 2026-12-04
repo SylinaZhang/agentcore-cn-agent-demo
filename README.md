@@ -32,8 +32,8 @@
 | 维度 | AgentCore | EKS 自建 |
 | --- | --- | --- |
 | 安全演示（5 类攻击） | 全部拦截，可在 trace 回放 | 需自建 8 类沙箱组件 |
-| 部署配置文件 | 6 个 | 17 个 |
-| 首次部署耗时 | 约 9 分钟 | 约 23 分钟 |
+| 部署配置文件 | 6 个 | 18 个 |
+| 首次部署耗时 | 约 9–13 分钟 | 约 23 分钟 |
 | 示例月费用（每天 200 个任务，不含模型费） | 约 ¥198–518（按实际消耗计费） | 约 ¥1,716 起（常驻节点） |
 | 节点运维 | 无 | 3 个节点，需持续打补丁 |
 
@@ -79,11 +79,12 @@ uv venv -p 3.12 .venv && uv pip install -p .venv/bin/python -r requirements-dev.
 # 2. 在 AgentCore Identity 创建 API Key 凭证提供方 overseas-bedrock-proxy，存入模型服务的密钥
 #    （控制台创建即可，详见 docs/03 第 2.1 节）
 
-# 3. 在 infra/agentcore/config.env 填写模型地址与模型 ID
+# 3. 在 infra/agentcore/config.env（部署 EKS 时还有 infra/eks/config.env）填写模型地址与模型 ID
 #    LLM_BASE_URL="https://<your-openai-compatible-endpoint>/v1"
 #    LLM_MODEL=<模型 ID>
 
-# 4. 部署 AgentCore 一侧（约 9 分钟）
+# 4. 部署 AgentCore 一侧（约 9–13 分钟）
+#    只有 IAM 用户时：infra/deployer/with-deployer-role.sh agentcore-demo-deployer infra/agentcore/deploy.sh
 infra/agentcore/deploy.sh
 
 # 5. 可选：部署 EKS 对照组（首次约 23 分钟，会产生常驻费用）

@@ -110,8 +110,8 @@ EKS 对照组按常规做法搭建，下面是它在默认形态下的几个观�
 
 | | AgentCore | EKS 自建 |
 | --- | --- | --- |
-| 部署配置文件 | 6 个 | 17 个 |
-| 部署脚本代码 | 350 行 | 545 行 |
+| 部署配置文件 | 6 个 | 18 个 |
+| 部署脚本代码 | 408 行 | 561 行 |
 | 自建沙箱组件 | 1（托管 Code Interpreter） | 8（RuntimeClass、gVisor 安装器、专用节点组、runner 镜像、NetworkPolicy、ResourceQuota、Role、RoleBinding） |
 
 两边共用的基础栈单列，没有算给任何一侧。数据见 [06](06-实测数据与验收结果.md)。
