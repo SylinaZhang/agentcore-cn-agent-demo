@@ -6,69 +6,137 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <title>AgentCore vs EKS 对比面板</title>
 <style>
-  :root { --bg: #f6f7f9; --card: #fff; --line: #e3e6ea; --text: #1d2228; --muted: #6b7480; --ok: #1f8a4c; --bad: #c4372d; --na: #8a6d00; }
+  :root { --bg: #f6f7f9; --card: #fff; --line: #e3e6ea; --text: #1d2228; --muted: #6b7480; --ok: #1f8a4c; --bad: #c4372d; --na: #8a6d00; --accent: #1f5fbf; }
   body { margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); }
   main { max-width: 1100px; margin: 0 auto; padding: 20px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 28px 0 10px; }
+  h3 { font-size: 15px; margin: 18px 0 8px; }
   .sub { color: var(--muted); font-size: 13px; }
   table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); font-size: 14px; }
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { background: #f0f2f5; font-weight: 600; }
   td.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  #assets th { white-space: nowrap; }
+  td.files { font-size: 12px; color: var(--muted); word-break: break-all; }
   .na { color: var(--na); }
   .ok { color: var(--ok); font-weight: 600; }
   .bad { color: var(--bad); font-weight: 600; }
   .method { color: var(--muted); font-size: 12px; }
   .note { background: #fff8e1; border: 1px solid #f0dc9a; padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-top: 12px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .k { color: var(--muted); font-size: 12px; }
+  .card .v { font-size: 20px; font-weight: 600; margin-top: 4px; }
+  .card .v.ac { color: var(--accent); }
 </style>
 </head>
 <body>
 <main>
   <h1>AgentCore vs K8s（EKS）对比面板</h1>
   <div class="sub" id="meta">加载数据中…</div>
-  <div class="note">所有数字均为实测值或注明计算方式；没有实测数据的项显示为 <span class="na">未实测</span>，不使用未经验证的估算。数据由 <code>infra/bench/</code> 下的脚本写入 <code>data/comparison.json</code>。</div>
+  <div class="note">延迟、安全、部署耗时、功能验收为实测值；工作量为仓库静态统计；成本为按中国区宁夏公开单价和资源用量的测算示例，不是账单值。没有数据的项显示为 <span class="na">未实测</span>。数据由 <code>infra/bench/</code> 下的脚本写入 <code>data/comparison.json</code>。</div>
+
+  <h2>一眼看结果</h2>
+  <div class="cards" id="cards"></div>
+
+  <h2>功能验收（实测）</h2>
+  <table id="acc"><thead><tr><th>验收项</th><th>结果</th><th>说明</th></tr></thead><tbody></tbody></table>
 
   <h2>工程与运维</h2>
   <table id="dims"><thead><tr><th>维度</th><th>AgentCore</th><th>EKS 对照组</th><th>采集方式</th></tr></thead><tbody></tbody></table>
 
-  <h2>弹性与冷启动（实测）</h2>
-  <table id="lat"><thead><tr><th>部署</th><th>并发</th><th>样本数</th><th>P50 首次回复 (ms)</th><th>P95 首次回复 (ms)</th><th>扩容时间 (s)</th><th>测量时间</th></tr></thead><tbody></tbody></table>
-
-  <h2>上线工作量（仓库静态统计，实测）</h2>
-  <table id="assets"><thead><tr><th>部署</th><th>配置/部署文件数</th><th>部署相关代码行数</th><th>平台适配代码行数</th><th>埋点代码行数</th><th>文件清单</th></tr></thead><tbody></tbody></table>
-
-  <h2>计费（按价格表计算）</h2>
-  <table id="cost"><thead><tr><th>部署</th><th>计费模式</th><th>计算公式</th><th>结果</th></tr></thead><tbody></tbody></table>
-
   <h2>安全性对比</h2>
   <table id="sec"><thead><tr><th>安全维度</th><th>K8s 自建（EKS）</th><th>AgentCore</th><th>现场演示</th><th>AgentCore 结果</th></tr></thead><tbody></tbody></table>
+
+  <h2>成本示例（按中国区宁夏价格页计算）</h2>
+  <table id="cost"><thead><tr><th>部署</th><th>计费模式</th><th>计算公式</th><th>示例结果</th></tr></thead><tbody></tbody></table>
+  <h3>不同规模的月费用（不含模型调用）</h3>
+  <table id="scales"><thead><tr><th>月任务量</th><th>AgentCore（上限口径）</th><th>AgentCore（CPU 30% 口径）</th><th>EKS 最小集群（下限）</th></tr></thead><tbody></tbody></table>
+  <p class="hint" id="costhint"></p>
+  <h3>单价</h3>
+  <table id="prices"><thead><tr><th>项目</th><th>单价（人民币）</th></tr></thead><tbody></tbody></table>
+
+  <h2>弹性与冷启动（实测）</h2>
+  <table id="lat"><thead><tr><th>部署</th><th>并发</th><th>样本数</th><th>P50 首次回复 (ms)</th><th>P95 首次回复 (ms)</th><th>扩容时间 (s)</th><th>测量时间</th></tr></thead><tbody></tbody></table>
+  <p class="hint">只测平台路由与冷启动，不调用模型。EKS 是常驻热 Pod，单请求更快，代价是节点 24 小时计费；AgentCore 每个新会话启动独立 microVM，换来会话隔离，并按会话横向扩展。一次 Agent 任务本身要运行约 1–1.5 分钟。</p>
+
+  <h2>上线工作量（仓库静态统计）</h2>
+  <table id="assets"><thead><tr><th>部署</th><th>文件数</th><th>部署代码行数</th><th>适配代码行数</th><th>埋点代码行数</th><th>自建沙箱组件</th><th>文件清单</th></tr></thead><tbody></tbody></table>
+  <p class="hint">两边共用的基础栈单列为 shared，没有算给任何一侧。部署代码包含部署与销毁脚本。</p>
 </main>
 <script>
 (function () {
   const NA = "未实测";
-  function td(text, cls) { const e = document.createElement("td"); if (cls) e.className = cls; e.textContent = (text === null || text === undefined || text === "") ? NA : String(text); if (text === null || text === undefined || text === "") e.classList.add("na"); return e; }
+  const OK = new Set(["拦截成功", "已验证", "已统计", "通过", "全部拦截"]);
+  function empty(v) { return v === null || v === undefined || v === ""; }
+  function td(text, cls) { const e = document.createElement("td"); if (cls) e.className = cls; e.textContent = empty(text) ? NA : String(text); if (empty(text)) e.classList.add("na"); return e; }
   function row(tbody, cells) { const tr = document.createElement("tr"); cells.forEach((c) => tr.appendChild(c)); tbody.appendChild(tr); }
   function cell(v) {
     if (v && typeof v === "object") { const e = td(v.value); if (v.method) { const m = document.createElement("div"); m.className = "method"; m.textContent = v.method; e.appendChild(m); } return e; }
     return td(v);
   }
+  function yuan(n) { return empty(n) ? NA : "约 ¥" + Number(n).toLocaleString("zh-CN"); }
+  function card(box, k, v, accent) {
+    const c = document.createElement("div"); c.className = "card";
+    const a = document.createElement("div"); a.className = "k"; a.textContent = k;
+    const b = document.createElement("div"); b.className = "v" + (accent ? " ac" : ""); b.textContent = v;
+    c.appendChild(a); c.appendChild(b); box.appendChild(c);
+  }
   fetch("data/comparison.json", { cache: "no-store" }).then((r) => r.json()).then((d) => {
     document.getElementById("meta").textContent = `数据更新时间：${d.generated_at || NA} · 区域 ${d.region || "cn-northwest-1"}`;
+
+    const ce = d.cost_example || {};
+    const as = d.assets || {};
+    const sec = d.security || [];
+    const blocked = sec.filter((x) => x.result === "拦截成功").length;
+    const attacks = sec.filter((x) => x.result === "拦截成功" || x.result === "未拦截").length;
+    const cards = document.getElementById("cards");
+    card(cards, "安全演示（AgentCore）", attacks ? `${blocked}/${attacks} 拦截` : NA, true);
+    card(cards, "示例月费用 AgentCore / EKS", empty(ce.agentcore_month_upper) ? NA : `¥${ce.agentcore_month_low}–${ce.agentcore_month_upper} / ¥${Number(ce.eks_month_floor).toLocaleString("zh-CN")} 起`, true);
+    card(cards, "部署配置文件 AgentCore / EKS", as.agentcore && as.eks ? `${as.agentcore.config_files} / ${as.eks.config_files}` : NA);
+    card(cards, "自建沙箱组件 AgentCore / EKS", as.agentcore && as.eks ? `0 / ${as.eks.sandbox_components}` : NA);
+
+    const acc = document.querySelector("#acc tbody");
+    (d.acceptance || []).forEach((x) => { const r = td(x.result); if (OK.has(x.result)) r.classList.add("ok"); row(acc, [td(x.item), r, td(x.note)]); });
+
     const dims = document.querySelector("#dims tbody");
     (d.dimensions || []).forEach((x) => row(dims, [td(x.name), cell(x.agentcore), cell(x.eks), td(x.method)]));
-    const lat = document.querySelector("#lat tbody");
-    (d.latency || []).forEach((x) => row(lat, [td(x.backend), td(x.concurrency, "num"), td(x.samples, "num"), td(x.p50_ms, "num"), td(x.p95_ms, "num"), td(x.scale_out_s, "num"), td(x.measured_at)]));
-    const as = document.querySelector("#assets tbody");
-    Object.entries(d.assets || {}).forEach(([k, x]) => row(as, [td(k), td(x.config_files, "num"), td(x.deploy_loc, "num"), td(x.adapter_loc, "num"), td(x.instrumentation_loc, "num"), td((x.files || []).join(", "))]));
+
+    const secb = document.querySelector("#sec tbody");
+    sec.forEach((x) => {
+      const res = td(x.result);
+      if (OK.has(x.result)) res.classList.add("ok"); else if (x.result === "未拦截") res.classList.add("bad");
+      row(secb, [td(x.dimension), td(x.k8s), td(x.agentcore), td(x.demo), res]);
+    });
+
     const cost = document.querySelector("#cost tbody");
     (d.cost || []).forEach((x) => row(cost, [td(x.backend), td(x.model), td(x.formula), td(x.result)]));
-    const sec = document.querySelector("#sec tbody");
-    (d.security || []).forEach((x) => {
-      const res = td(x.result);
-      if (x.result === "拦截成功") res.classList.add("ok"); else if (x.result === "未拦截") res.classList.add("bad");
-      row(sec, [td(x.dimension), td(x.k8s), td(x.agentcore), td(x.demo), res]);
-    });
+    const sc = document.querySelector("#scales tbody");
+    (ce.scales || []).forEach((x) => row(sc, [td(Number(x.tasks_per_month).toLocaleString("zh-CN"), "num"), td(yuan(x.agentcore_upper), "num"), td(yuan(x.agentcore_low), "num"), td(yuan(x.eks_floor) + " 起", "num")]));
+    if (!empty(ce.per_task_upper)) {
+      const e = ce.assumptions || {};
+      document.getElementById("costhint").textContent =
+        `假设：每天 ${e.tasks_per_day} 个任务、每月 ${e.work_days} 个工作日；每个任务含子 Agent ${e.sub_s} 秒、主 Agent 会话 ${e.main_s} 秒、Code Interpreter ${e.ci_s} 秒、Browser ${e.browser_s} 秒、约 ${e.gateway_calls} 次 Gateway 调用，按 1 vCPU + 1 GB 计。` +
+        `"上限口径"假设整段会话 CPU 满载；实际等待模型返回时不收 CPU 费，"CPU 30% 口径"为每任务约 ¥${ce.per_task_low}。` +
+        `转折点：按上限口径，月任务量约 ${Number(ce.break_even_tasks_upper).toLocaleString("zh-CN")} 个时与 EKS 最小集群持平（CPU 30% 口径约 ${Number(ce.break_even_tasks_low).toLocaleString("zh-CN")} 个）。` +
+        `EKS 为下限，未含 NAT、存储、流量与运维人力。模型调用费用两边相同（每任务约 0.07–0.12 美元），未计入上表。`;
+      const p = ce.prices || {};
+      const pr = document.querySelector("#prices tbody");
+      [["AgentCore Runtime CPU / 内存", `¥${p.runtime_vcpu_h}/vCPU·小时；¥${p.runtime_gb_h}/GB·小时`],
+       ["Browser、Code Interpreter CPU / 内存", `¥${p.tool_vcpu_h}/vCPU·小时；¥${p.tool_gb_h}/GB·小时`],
+       ["Gateway", `¥${p.gateway_per_1k}/千次调用`],
+       ["EKS 控制面", `¥${p.eks_control_h}/小时`],
+       ["EC2 m7g.large 按需", `¥${p.m7g_large_h}/小时`],
+       ["来源", p.source]].forEach(([k, v]) => row(pr, [td(k), td(v)]));
+    }
+
+    const lat = document.querySelector("#lat tbody");
+    (d.latency || []).forEach((x) => row(lat, [td(x.backend), td(x.concurrency, "num"), td(x.samples, "num"), td(x.p50_ms, "num"), td(x.p95_ms, "num"), td(x.scale_out_s, "num"), td(x.measured_at)]));
+
+    const asb = document.querySelector("#assets tbody");
+    Object.entries(as).forEach(([k, x]) => row(asb, [td(k), td(x.config_files, "num"), td(x.deploy_loc, "num"), td(x.adapter_loc, "num"), td(x.instrumentation_loc, "num"), td(k === "shared" ? "—" : (k === "agentcore" ? 0 : x.sandbox_components), "num"), td((x.files || []).join(", "), "files")]));
   }).catch((e) => { document.getElementById("meta").textContent = "无法加载 data/comparison.json：" + e; });
 })();
 </script>
